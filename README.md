@@ -10,7 +10,7 @@ A parking-security dashboard that finds vehicles in photos and videos, reads the
 
 | Page | What you get |
 | --- | --- |
-| **Scan** | Drop a photo or video, or click a sample. Each plate appears as a plate badge with a status symbol and a 5-step confidence meter. One click logs it. |
+| **Scan** | Drop a photo or video, take one with the **camera** (works on phones), or click a sample. Each plate appears as a plate badge with a status symbol, a 5-step confidence meter, **which state it is from** (with a mini map) and its RTO number, and **what the AI first read vs. the corrected plate**. One click logs it; **Save** downloads the result as a shareable image. |
 | **Log** | Every logged event. Filter by status, search by plate, export CSV. |
 | **Ask** | Questions such as *"Trucks in the VIP lot?"* are answered from the log: semantic search in ChromaDB, then Llama 3.1 8B writes the answer. |
 | **Stats** | Counts per status, busiest zones, most-seen plates, activity over time. |
@@ -50,6 +50,8 @@ Measured on 300 labelled Indian plate crops from [zenitsu09/indian-number-plate]
 
 Reproduce with `python tools/benchmark_ocr.py . <parquet file> 300`. Most remaining misses are plates only 10 to 20 pixels tall, or a character cut off at the plate edge.
 
+The state map is a tile map: one equal square per state or union territory in roughly the right place, so it shows where a car is from without drawing any borders.
+
 ## Run it locally
 
 ```bash
@@ -67,7 +69,7 @@ set HF_TOKEN=hf_...              # PowerShell: $env:HF_TOKEN="hf_..."
 
 Without a token, the chat still shows the matching incidents. On an empty log, the Log page offers **Add demo data**.
 
-Run the tests with `pytest`.
+Run the tests with `pytest`. The camera needs HTTPS or `localhost` (Hugging Face Spaces use HTTPS).
 
 ## Deploy as a Hugging Face Space
 
@@ -93,7 +95,8 @@ views/                      the four pages: scan, log, ask, stats
 yolo_module/detector.py     vehicle + plate detection, crop matching, drawing, video
 yolo_module/ocr_reader.py   plate OCR (fast-plate-ocr with EasyOCR fallback)
 yolo_module/plate_format.py Indian plate layouts and look-alike correction
-utils/                      incident log (CSV), security rules, demo data
+yolo_module/states.py       state codes, names and the tile-map layout
+utils/                      incident log (CSV), security rules, demo data, share card, counter
 rag_module/                 ChromaDB vector store + LLM answer
 tools/benchmark_ocr.py      OCR accuracy benchmark
 tests/                      unit tests for the plate format rules

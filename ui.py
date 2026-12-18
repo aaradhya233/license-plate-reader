@@ -42,6 +42,24 @@ header[data-testid="stHeader"] {background: rgba(234,223,203,.82); backdrop-filt
 section[data-testid="stFileUploaderDropzone"], div[data-testid="stMetric"], div[data-testid="stDataFrame"],
 div[data-testid="stImage"] img {box-shadow: 0 1px 2px rgba(80,60,30,.06), 0 8px 24px rgba(80,60,30,.08);}
 div[data-testid="stImage"] img {border-radius: 10px;}
+/* mini tile map of India (one square per state, no borders drawn) */
+.tiles {display: grid; grid-template-columns: repeat(9, 25px); grid-auto-rows: 25px; gap: 3px;}
+.tiles span {border-radius: 4px; background: #EFE6D6; color: #A89B83; font: 600 9px/25px 'Public Sans', sans-serif;
+       text-align: center;}
+.tiles span.on {background: #16181D; color: #fff; box-shadow: 0 0 0 3px rgba(242,194,0,.65);}
+.where {display: flex; align-items: center; gap: .35rem; color: #4A4E55; font-size: .9rem;}
+/* what the AI saw -> what it means */
+.fix {font: 500 .95rem/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace; color: #8A8E96;}
+.fix .raw {text-decoration: line-through; text-decoration-color: rgba(200,55,45,.45);}
+.fix b {color: #1E8E4E; background: rgba(30,142,78,.12); border-radius: 3px; padding: 0 1px; font-weight: 700;}
+/* logged: a short pop + stamp */
+@keyframes pop {0% {transform: scale(1);} 35% {transform: scale(1.08) rotate(-1deg);} 100% {transform: scale(1);}}
+.plate.logged {animation: pop .45s ease-out; position: relative;}
+.plate.logged::after {content: "check"; font-family: 'Material Symbols Rounded'; font-feature-settings: 'liga';
+       position: absolute; right: -10px; top: -10px; width: 22px; height: 22px; border-radius: 50%;
+       background: #1E8E4E; color: #fff; font-size: 15px; line-height: 22px; text-align: center;}
+.counter {text-align: center; color: #6B6F76; font-size: .9rem; margin-top: .3rem;}
+.counter b {font: 600 1.35rem/1 'Barlow Condensed', sans-serif; color: #16181D; letter-spacing: .02em;}
 div[class*="st-key-pcard"] {background: #FFFFFF; border-color: #E5DAC4 !important; border-radius: 14px;
        box-shadow: 0 1px 2px rgba(80,60,30,.06), 0 10px 28px rgba(80,60,30,.09);}
 .block-container {padding-top: 4.6rem; padding-bottom: 3rem; max-width: 1240px;}
@@ -52,8 +70,8 @@ div[class*="st-key-pcard"] {background: #FFFFFF; border-color: #E5DAC4 !importan
 
 /* number plate */
 .plate {display: inline-flex; align-items: stretch; border: 2.5px solid #16181D; border-radius: 7px;
-        overflow: hidden; background: #fff; line-height: 1;}
-.plate .ind {background: #1F4FB8; color: #fff; font: 700 .55rem/1 'Public Sans', sans-serif;
+        background: #fff; line-height: 1;}
+.plate .ind {border-radius: 4px 0 0 4px; background: #1F4FB8; color: #fff; font: 700 .55rem/1 'Public Sans', sans-serif;
              padding: 0 .3rem .3rem; display: flex; align-items: flex-end;}
 .plate .txt {font: 600 1.9rem/1 'Barlow Condensed', 'Arial Narrow', sans-serif; color: #16181D;
              letter-spacing: .05em; padding: .38rem .7rem .32rem; white-space: nowrap;}
@@ -109,11 +127,34 @@ def icon(name: str, color: str | None = None, fill: bool = False) -> str:
     return f'<span class="ms{" fill" if fill else ""}"{style}>{name}</span>'
 
 
-def plate_html(text: str, small: bool = False) -> str:
-    cls = "plate sm" if small else "plate"
+def plate_html(text: str, small: bool = False, logged: bool = False) -> str:
+    cls = ("plate sm" if small else "plate") + (" logged" if logged else "")
     if not text:
         return f'<span class="{cls} none"><span class="ind">IND</span><span class="txt">? ? ?</span></span>'
     return f'<span class="{cls}"><span class="ind">IND</span><span class="txt">{html.escape(text)}</span></span>'
+
+
+def tile_map(codes: set[str]) -> str:
+    from yolo_module.states import TILES
+    cells = []
+    for code, (c, r) in TILES.items():
+        on = " on" if code in codes else ""
+        cells.append(f'<span class="{on.strip()}" style="grid-column:{c + 1};grid-row:{r + 1}" '
+                     f'title="{code}">{code}</span>')
+    return f'<div class="tiles">{"".join(cells)}</div>'
+
+
+def fix_html(raw: str, text: str) -> str:
+    """Raw OCR text -> corrected plate, with the changed characters highlighted. '' if nothing changed."""
+    from yolo_module.plate_format import clean
+    r = clean(raw)
+    if r.startswith("IND") and len(r) - 3 == len(text):
+        r = r[3:]
+    if not text or r == text or len(r) != len(text):
+        return ""
+    out = "".join(f"<b>{t}</b>" if a != t else t for a, t in zip(r, text))
+    return (f'<div class="fix" title="What the AI read, and the fix by Indian plate rules">'
+            f'{icon("auto_fix_high")} <span class="raw">{html.escape(r)}</span> → {out}</div>')
 
 
 def status_tag(status: str) -> str:

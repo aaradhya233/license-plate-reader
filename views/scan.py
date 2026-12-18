@@ -13,8 +13,11 @@ import pandas as pd
 import streamlit as st
 from PIL import Image
 
-from ui import (thumb, SAMPLES, ZONES, VEHICLE_ICON, get_detector, icon, legend, meter, plate_html,
-                status_tag)
+from ui import (thumb, SAMPLES, ZONES, VEHICLE_ICON, fix_html, get_detector, icon, legend, meter,
+                plate_html, status_tag, tile_map)
+from utils import counter
+from utils.share_card import make_card
+from yolo_module.states import district_of, state_of
 from utils.anomaly_detector import analyse
 from utils.incident_logger import is_plate_flagged, log_incident
 from rag_module.vector_store import ingest_incident
@@ -23,6 +26,7 @@ from yolo_module.detector import vote
 ss = st.session_state
 ss.setdefault("upload_key", 0)
 ss.setdefault("src", None)          # {"kind": "image"|"video", "key": str, ...}
+ss.setdefault("cam", False)
 IMG_TYPES = ["jpg", "jpeg", "png", "webp"]
 VID_TYPES = ["mp4", "mov", "avi", "mkv"]
 
@@ -30,6 +34,7 @@ VID_TYPES = ["mp4", "mov", "avi", "mkv"]
 def reset():
     ss.src, ss.result, ss.result_key, ss.video_plates = None, None, None, None
     ss.upload_key += 1
+    ss.cam = False
 
 
 def nice(name: str) -> str:
@@ -37,7 +42,7 @@ def nice(name: str) -> str:
 
 
 # ─── Top bar: zone · new scan · settings ──────────────────────────────────────
-c_zone, _, c_new, c_set = st.columns([2.2, 5, 1.3, 0.6], vertical_alignment="bottom")
+c_zone, _, c_save, c_new, c_set = st.columns([2.2, 3.8, 1.2, 1.2, 0.6], vertical_alignment="bottom")
 c_zone.selectbox(":material/location_on: Zone", ZONES, key="zone", format_func=nice)
 if ss.src:
     c_new.button("New", icon=":material/add_a_photo:", on_click=reset, width="stretch")
@@ -63,6 +68,20 @@ if not ss.src:
         ss.src = {"kind": kind, "key": hashlib.md5(data).hexdigest(), "data": data, "name": up.name}
         st.rerun()
 
+    # Camera: take a photo with the phone or laptop camera
+    _, cam_col, _ = st.columns([2, 1.2, 2])
+    if not ss.cam:
+        if cam_col.button("Camera", icon=":material/photo_camera:", width="stretch"):
+            ss.cam = True
+            st.rerun()
+    else:
+        shot = st.camera_input("Point at a number plate", key=f"cam{ss.upload_key}",
+                               label_visibility="collapsed")
+        if shot:
+            data = shot.getvalue()
+            ss.src = {"kind": "image", "key": hashlib.md5(data).hexdigest(), "data": data, "name": "camera.jpg"}
+            st.rerun()
+
     st.markdown(f'<p class="muted" style="margin:.6rem 0 .3rem">{icon("touch_app")} or try one</p>',
                 unsafe_allow_html=True)
     cols = st.columns(len(SAMPLES), gap="medium")
@@ -81,6 +100,10 @@ if not ss.src:
         <div>{icon("bookmark_add")}<span>Log</span></div></div>""", unsafe_allow_html=True)
     st.write("")
     st.markdown(f'<div style="display:flex;justify-content:center">{legend()}</div>', unsafe_allow_html=True)
+    n_read = counter.total()
+    if n_read:
+        st.markdown(f'<div class="counter">{icon("pin")} <b>{n_read:,}</b> plate{"s" if n_read != 1 else ""} read so far</div>',
+                    unsafe_allow_html=True)
     st.stop()
 
 src = ss.src
@@ -106,10 +129,18 @@ if src["kind"] == "image":
             if p.text and is_plate_flagged(p.text):
                 v["status"], v["notes"] = "flagged", "On the watch list"
         ss.result, ss.result_key, ss.logged = res, key, set()
+        counter.bump(sum(1 for v in res["vehicles"] if v.get("plate") and v["plate"].valid))
     res = ss.result
 
     found = [v for v in res["vehicles"] if v["plate_bbox"] is not None]
     no_plate = [v["class"] for v in res["vehicles"] if v["plate_bbox"] is None]
+    states = {v["plate"].text: state_of(v["plate"].text) for v in found if v["plate"].valid}
+
+    card = make_card(res["annotated_frame"], [
+        {"pretty": v["plate"].pretty, "status": v["status"],
+         "state": (states.get(v["plate"].text) or (None, ""))[1]} for v in found])
+    c_save.download_button("Save", card, "plate-scan.png", "image/png", icon=":material/download:",
+                           width="stretch", help="Download this result as an image")
 
     left, right = st.columns([7, 5], gap="large")
     left.image(cv2.cvtColor(res["annotated_frame"], cv2.COLOR_BGR2RGB), width="stretch")
@@ -124,23 +155,39 @@ if src["kind"] == "image":
                 counts = pd.Series(no_plate).value_counts()
                 chips = " ".join(f'{icon(VEHICLE_ICON.get(c, "help"))} ×{n}' for c, n in counts.items())
                 st.markdown(f'<p class="muted">{chips} &nbsp;no plate in view</p>', unsafe_allow_html=True)
+            codes = {x[0] for x in states.values() if x}
+            if codes:
+                names = sorted({x[1] for x in states.values() if x})
+                m1, m2 = st.columns([1.75, 1], vertical_alignment="center")
+                m1.markdown(tile_map(codes), unsafe_allow_html=True)
+                m2.markdown("".join(f'<div class="where">{icon("location_on", "#C8372D", True)} {n}</div>'
+                                    for n in names), unsafe_allow_html=True)
 
         for i, v in enumerate(found):
             p = v["plate"]
             with st.container(border=True, key=f"pcard{i}"):
                 st.markdown(f"""<div class="vrow"><span>{icon(VEHICLE_ICON.get(v['class'], 'help'))}
-                    {v['class'].title()}</span>{status_tag(v['status'])}</div>""", unsafe_allow_html=True)
+                    {"Plate" if v['class'] == "plate only" else v['class'].title()}</span>{status_tag(v['status'])}</div>""", unsafe_allow_html=True)
                 a, b = st.columns([3, 2], vertical_alignment="center")
-                a.markdown(plate_html(p.pretty), unsafe_allow_html=True)
+                a.markdown(plate_html(p.pretty, logged=i in ss.logged), unsafe_allow_html=True)
                 b.image(cv2.cvtColor(v["plate_crop"], cv2.COLOR_BGR2RGB), width="stretch")
 
+                where = state_of(p.text) if p.valid else None
+                rto = district_of(p.text) if p.valid else None
+                extra = fix_html(p.raw, p.text)
+                if where or extra:
+                    w = (f'<span class="where">{icon("location_on")} {where[1]}'
+                         f'{" · RTO " + rto if rto else ""}</span>') if where else ""
+                    st.markdown(f'<div style="display:flex;justify-content:space-between;gap:.5rem;'
+                                f'flex-wrap:wrap;margin:.35rem 0 .1rem">{w}{extra}</div>', unsafe_allow_html=True)
                 fmt = (icon("verified", "#1E8E4E", True) if p.valid else
                        icon("help", "#C77700", True) if p.text else "")
                 c1, c2, c3 = st.columns([3, 1.4, 0.8], vertical_alignment="center")
                 c1.markdown(f'<span class="muted">{meter(p.confidence)}&nbsp; {p.confidence:.0%} &nbsp;{fmt}</span>',
                             unsafe_allow_html=True)
                 done = i in ss.logged
-                if c2.button("Logged" if done else "Log", key=f"log{i}", disabled=done, width="stretch",
+                if c2.button("" if done else "Log", key=f"log{i}", disabled=done, width="stretch",
+                             help="Logged" if done else "Add to the log",
                              icon=":material/check:" if done else ":material/bookmark_add:",
                              type="secondary" if done else "primary"):
                     row = log_incident(p.text, v["class"], zone, v["status"], v["notes"])
@@ -179,6 +226,7 @@ else:
                     os.unlink(tmp_path)
                 ss.video_plates = [{"plate": t, "n": n, "vehicle": next(c for x, c in reads if x == t)}
                                    for t, n in vote([x for x, _ in reads])]
+                counter.bump(len(ss.video_plates))
                 ss.video_plates = ss.video_plates or [{"plate": "", "n": 0, "vehicle": ""}]
                 st.rerun()
         else:
@@ -189,8 +237,11 @@ else:
                             unsafe_allow_html=True)
             for p in plates:
                 a, b = st.columns([3, 1], vertical_alignment="center")
+                where = state_of(p["plate"].replace(" ", ""))
                 a.markdown(f'{plate_html(p["plate"], small=True)} &nbsp;'
-                           f'{icon(VEHICLE_ICON.get(p["vehicle"], "help"))}', unsafe_allow_html=True)
+                           f'{icon(VEHICLE_ICON.get(p["vehicle"], "help"))}'
+                           f'{" &nbsp;<span class=muted>" + where[1] + "</span>" if where else ""}',
+                           unsafe_allow_html=True)
                 b.markdown(f'<span class="muted" title="frames">{icon("burst_mode")} ×{p["n"]}</span>',
                            unsafe_allow_html=True)
             sure = [p for p in plates if p["n"] >= 2]

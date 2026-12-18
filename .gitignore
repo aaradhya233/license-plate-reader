@@ -14,3 +14,4 @@ chroma_db/
 data/chroma_db/
 *.log
 .pytest_cache/
+data/counter.json
