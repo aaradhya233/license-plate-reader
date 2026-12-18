@@ -1,0 +1,12 @@
+id,timestamp,plate,vehicle_class,zone,status,notes
+2287584b,2026-03-17 23:55:33,KA05MN1234,car,Gate_A,normal,
+3a5aecb7,2026-03-17 23:55:33,MH12AB5678,truck,VIP_LOT,unauthorized,Heavy vehicle in VIP zone
+e585dbd0,2026-03-17 23:55:33,KA01XY9999,car,Gate_B,flagged,Reported stolen vehicle
+d6d92a23,2026-03-17 23:55:33,DL4CAF0001,bus,Gate_A,normal,
+cf26ac15,2026-03-17 23:55:33,TN09CD2222,car,COMPACT_ONLY,normal,
+bab0bdf7,2026-03-17 23:55:33,UNKNOWN,car,Gate_C,flagged,Plate unreadable
+904e82a6,2026-03-17 23:55:33,KA05MN1234,car,Gate_A,anomaly,Same plate seen 6x in 10 min
+20670ed3,2026-03-17 23:55:33,AP28PQ3344,motorcycle,Gate_B,normal,
+34cef22c,2026-03-17 23:55:33,KA01XY9999,car,Gate_A,unauthorized,Blacklisted vehicle re-entry
+d38aef60,2026-03-17 23:55:33,GJ05BK7777,car,Gate_A,normal,
+c6e0fa46,2026-03-18 00:20:59,DL10CD7951,car,Gate_A,normal,

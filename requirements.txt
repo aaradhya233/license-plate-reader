@@ -1,0 +1,26 @@
+# ─── Core vision ─────────────────────────────────────
+ultralytics==8.3.0
+opencv-python-headless==4.9.0.80
+easyocr==1.7.1
+Pillow==10.3.0
+numpy==1.26.4
+
+# ─── RAG / embeddings ────────────────────────────────
+langchain==0.2.6
+langchain-community==0.2.6
+chromadb==0.5.0
+sentence-transformers==3.0.1
+
+# ─── HuggingFace Inference API ───────────────────────
+huggingface-hub==0.23.4
+
+# ─── UI & analytics ──────────────────────────────────
+streamlit==1.38.0
+pandas==2.2.2
+plotly==5.22.0
+
+# ─── Added for deployment ────────────────────────────
+openai
+torch==2.6.0
+torchvision==0.21.0
+pytz
