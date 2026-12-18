@@ -14,11 +14,13 @@ What changed from v1:
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 
 import cv2
 import numpy as np
 import torch
 import torch.serialization
+from PIL import Image, ImageDraw, ImageFont
 from huggingface_hub import hf_hub_download
 from ultralytics import YOLO
 from ultralytics.nn.tasks import DetectionModel
@@ -35,8 +37,10 @@ MIN_PLATE_ASPECT = 1.3   # width / height; drops round lamps and badges
 HF_REPO_ID = "aaradhya233/license-plate-model"
 PLATE_WEIGHTS = "license_plate_detector.pt"
 
-GREEN = (90, 200, 120)
-AMBER = (40, 190, 255)
+FONT_PATH = Path(__file__).resolve().parent.parent / "assets" / "fonts" / "BarlowCondensed-SemiBold.ttf"
+PLATE_YELLOW = (242, 194, 0)   # RGB
+INK = (22, 24, 29)
+WHITE = (255, 255, 255)
 
 
 def _load(filename: str) -> YOLO:
@@ -148,24 +152,41 @@ class VehicleDetector:
     # ── drawing ──────────────────────────────────────────────────────────────
     @staticmethod
     def _draw(frame, vehicles):
-        s = max(frame.shape[:2]) / 1000
-        th, fs = max(2, int(2 * s)), max(0.5, 0.6 * s)
+        """Thin white outlines for vehicles; plates in plate-yellow with the reading on a tag."""
+        img = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        d = ImageDraw.Draw(img)
+        s = max(img.size) / 1000
+        lw = max(2, round(2.2 * s))
+        try:
+            font = ImageFont.truetype(str(FONT_PATH), max(14, round(30 * s)))
+            small = ImageFont.truetype(str(FONT_PATH), max(11, round(19 * s)))
+        except OSError:
+            font = small = ImageFont.load_default()
+
+        def tag(x, y, text, f, fg, bg, above=True):
+            l, t, r, b = d.textbbox((0, 0), text, font=f)
+            pw, ph = round(8 * s) + 4, round(4 * s) + 3
+            w, h = r - l + 2 * pw, b - t + 2 * ph
+            y0 = y - h if above else y
+            if y0 < 0:
+                y0 = y if above else y - h
+            x = min(max(0, x), img.width - w)
+            d.rounded_rectangle((x, y0, x + w, y0 + h), radius=round(4 * s) + 2, fill=bg)
+            d.text((x + pw - l, y0 + ph - t), text, font=f, fill=fg)
+
         for v in vehicles:
             if v["class"] != "plate only":
                 x1, y1, x2, y2 = v["bbox"]
-                cv2.rectangle(frame, (x1, y1), (x2, y2), GREEN, th)
-                cv2.putText(frame, f"{v['class']} {v['confidence']:.0%}", (x1 + 4, y1 + int(22 * s) + 4),
-                            cv2.FONT_HERSHEY_SIMPLEX, fs * 0.8, GREEN, th)
+                d.rounded_rectangle((x1, y1, x2, y2), radius=round(8 * s), outline=INK, width=lw + 2)
+                d.rounded_rectangle((x1, y1, x2, y2), radius=round(8 * s), outline=WHITE, width=lw)
+                tag(x1 + lw, y1 + lw, v["class"].upper(), small, WHITE, INK, above=False)
+        for v in vehicles:
             if v.get("plate_bbox"):
                 x1, y1, x2, y2 = v["plate_bbox"]
-                cv2.rectangle(frame, (x1, y1), (x2, y2), AMBER, th)
+                d.rectangle((x1, y1, x2, y2), outline=PLATE_YELLOW, width=lw + 1)
                 p = v.get("plate")
-                label = p.pretty if p and p.text else "plate"
-                (tw, tht), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_DUPLEX, fs, th)
-                ty = y1 - 8 if y1 - tht - 16 > 0 else y2 + tht + 16
-                cv2.rectangle(frame, (x1, ty - tht - 8), (x1 + tw + 12, ty + 6), AMBER, -1)
-                cv2.putText(frame, label, (x1 + 6, ty), cv2.FONT_HERSHEY_DUPLEX, fs, (20, 20, 20), th)
-        return frame
+                tag(x1, y1 - lw, p.pretty if p and p.text else "? ? ?", font, INK, PLATE_YELLOW)
+        return cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2BGR)
 
 
 def vote(texts: list[str]) -> list[tuple[str, int]]:

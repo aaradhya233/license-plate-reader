@@ -1,10 +1,20 @@
 [theme]
-base = "dark"
-primaryColor = "#FFB020"
-backgroundColor = "#0B0F17"
-secondaryBackgroundColor = "#141B26"
-textColor = "#E6EAF2"
-font = "sans serif"
+base = "light"
+primaryColor = "#16181D"
+backgroundColor = "#EADFCB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#16181D"
+borderColor = "#D8CBB2"
+linkColor = "#1F4FB8"
+baseRadius = "10px"
+showWidgetBorder = true
+font = "Public Sans:https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap"
+headingFont = "Public Sans:https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap"
+codeFont = "monospace"
+chartCategoricalColors = ["#1E8E4E", "#C77700", "#C8372D", "#5B5BD6", "#6B6F76"]
+
+[client]
+toolbarMode = "viewer"
 
 [server]
 maxUploadSize = 200

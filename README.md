@@ -8,12 +8,14 @@ A parking-security dashboard that finds vehicles in photos and videos, reads the
 
 ## What it does
 
-| Tab | What you get |
+| Page | What you get |
 | --- | --- |
-| **Detect** | Upload a photo or video, or try a sample photo. Vehicles and plates are boxed, each plate is read, and the reading is shown with its confidence and format check. One click logs it as an incident. |
-| **Incident log** | Every logged event, with filters by status, zone and plate, and a CSV export. |
-| **Ask the log** | Questions such as *"Any trucks in the VIP lot?"* are answered from the incident log: semantic search in ChromaDB, then Llama 3.1 8B writes the answer. |
-| **Analytics** | Incidents by status, by zone and over time. |
+| **Scan** | Drop a photo or video, or click a sample. Each plate appears as a plate badge with a status symbol and a 5-step confidence meter. One click logs it. |
+| **Log** | Every logged event. Filter by status, search by plate, export CSV. |
+| **Ask** | Questions such as *"Trucks in the VIP lot?"* are answered from the log: semantic search in ChromaDB, then Llama 3.1 8B writes the answer. |
+| **Stats** | Counts per status, busiest zones, most-seen plates, activity over time. |
+
+Status symbols: **✓ Clear**, **! Watch** (unreadable or on the watch list), **✕ Blocked** (heavy vehicle in a restricted zone), **~ Unusual** (same plate seen too often). Detector and reader settings sit behind the settings button at the top right of Scan.
 
 Security rules (`utils/anomaly_detector.py`): heavy vehicles in restricted zones, the same plate seen too often in a short window, unreadable plates, and plates already on the watch list.
 
@@ -41,10 +43,10 @@ Measured on 300 labelled Indian plate crops from [zenitsu09/indian-number-plate]
 
 | Reader | Plates exactly right | Characters right | Time per plate (CPU) |
 | --- | ---: | ---: | ---: |
-| v1: EasyOCR, best text box | 10.7 % | 60.1 % | 208 ms |
-| v2: EasyOCR + format rules | 22.3 % | 73.5 % | 384 ms |
-| **v2: plate OCR model + format rules** | **55.7 %** | **88.6 %** | **15 ms** |
-| v2: auto (both engines) | 56.7 % | 88.7 % | 102 ms |
+| v1: EasyOCR, best text box | 10.7 % | 60.1 % | 181 ms |
+| v2: EasyOCR + format rules | 25.7 % | 73.9 % | 331 ms |
+| **v2: plate OCR model + format rules** | **62.3 %** | **89.6 %** | **14 ms** |
+| v2: auto (both engines) | 63.3 % | 89.6 % | 102 ms |
 
 Reproduce with `python tools/benchmark_ocr.py . <parquet file> 300`. Most remaining misses are plates only 10 to 20 pixels tall, or a character cut off at the plate edge.
 
@@ -63,7 +65,7 @@ The YOLO weights download from the Hugging Face model repo on the first run, and
 set HF_TOKEN=hf_...              # PowerShell: $env:HF_TOKEN="hf_..."
 ```
 
-Without a token, the chat still shows the matching incidents. Click **Load demo incidents** in the sidebar for sample data.
+Without a token, the chat still shows the matching incidents. On an empty log, the Log page offers **Add demo data**.
 
 Run the tests with `pytest`.
 
@@ -85,7 +87,9 @@ pinned: false
 ## Project layout
 
 ```
-app.py                      Streamlit dashboard
+app.py                      entry point: theme, top navigation
+ui.py                       shared style, icons, plate badge, status symbols
+views/                      the four pages: scan, log, ask, stats
 yolo_module/detector.py     vehicle + plate detection, crop matching, drawing, video
 yolo_module/ocr_reader.py   plate OCR (fast-plate-ocr with EasyOCR fallback)
 yolo_module/plate_format.py Indian plate layouts and look-alike correction
@@ -94,6 +98,7 @@ rag_module/                 ChromaDB vector store + LLM answer
 tools/benchmark_ocr.py      OCR accuracy benchmark
 tests/                      unit tests for the plate format rules
 assets/samples/             sample photos (Wikimedia Commons, see CREDITS.md)
+assets/fonts/               Barlow Condensed for labels on photos (SIL Open Font License)
 ```
 
 ## Limitations

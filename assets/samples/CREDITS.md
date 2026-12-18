@@ -1,7 +1,7 @@
 # Sample photo credits
 
 All photos are from Wikimedia Commons and are used under their Creative Commons licences.
-They have been resized; `Close-up_plate.jpg` is a crop of the Ambassador photo.
+They have been resized; the Mahindra photo has its black frame trimmed, and `Close-up_plate.jpg` is a crop of the Ambassador photo.
 
 | File | Original | Author | Licence |
 | --- | --- | --- | --- |

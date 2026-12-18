@@ -67,8 +67,8 @@ def ask(user_query: str, n_context: int = 5) -> dict:
             temperature=0.2,
         )
         answer = response.choices[0].message.content.strip()
-    except EnvironmentError as e:
-        answer = str(e)
+    except EnvironmentError:
+        answer = "No HF_TOKEN set, so no written answer. These are the closest log entries:"
     except Exception as e:
         answer = f"Error: {e}"
 

@@ -41,6 +41,7 @@ class PlateParse:
     valid: bool        # matches a known Indian layout
     changes: int       # characters that were corrected
     layout: str        # "standard", "bh" or "unknown"
+    complete: bool = True  # False when the final number has under 4 digits (likely cut off)
 
 
 def clean(raw: str) -> str:
@@ -118,9 +119,11 @@ def parse(raw: str) -> PlateParse:
                 if text[:2] not in STATE_CODES:
                     cost += 2.0
                 d, l, k = groups[1], groups[2], groups[3]
-                cost += (0 if k == 4 else 0.6 * (4 - k)) + (0 if d == 2 else 0.3)
+                cost += (0 if k == 4 else 0.4 * (4 - k)) + (0 if d == 2 else 0.3)
                 if l == 0:
                     cost += 0.4
+                if l == 3 and text[:2] != "DL":   # 3-letter series are mostly Delhi
+                    cost += 0.25
             else:
                 if text[2:4] != "BH":
                     continue
@@ -134,7 +137,8 @@ def parse(raw: str) -> PlateParse:
     cost, text, layout, groups, v = best
     changes = sum(a != b for a, b in zip(v, text))
     valid = layout == "bh" or text[:2] in STATE_CODES
-    return PlateParse(text, _split(text, groups), valid, changes, layout)
+    complete = layout == "bh" or groups[3] == 4
+    return PlateParse(text, _split(text, groups), valid, changes, layout, complete)
 
 
 if __name__ == "__main__":

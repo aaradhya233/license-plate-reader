@@ -144,6 +144,8 @@ def read_plate(crop: np.ndarray | None, engine: str = "auto") -> PlateRead:
                 continue
             raw, conf = out
             p = parse(raw)
+            if not p.complete:
+                conf *= 0.75   # Indian plates end in 4 digits; fewer usually means one was missed
             cands.append(PlateRead(p.text, p.pretty, raw, conf, p.valid, name))
         # EasyOCR is slow; skip it when the plate model already agrees with itself
         texts = [c.text for c in cands if c.valid]
