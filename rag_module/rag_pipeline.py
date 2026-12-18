@@ -1,5 +1,6 @@
 import os
 from openai import OpenAI
+from rag_module.log_answers import answer as log_answer
 from rag_module.vector_store import query_store
 from utils.incident_logger import load_incidents
 
@@ -39,6 +40,11 @@ def _build_prompt(context_docs: list[dict], user_query: str) -> str:
 
 
 def ask(user_query: str, n_context: int = 5) -> dict:
+    """Common questions are answered exactly from the log; the rest go to RAG + LLM."""
+    direct = log_answer(user_query, load_incidents())
+    if direct is not None:
+        return {**direct, "source": "log"}
+
     retrieved = query_store(user_query, n_results=n_context)
 
     # Fallback: load directly from CSV if vector store is empty
@@ -58,6 +64,7 @@ def ask(user_query: str, n_context: int = 5) -> dict:
 
     prompt = _build_prompt(retrieved, user_query)
 
+    source = "ai"
     try:
         client = _get_client()
         response = client.chat.completions.create(
@@ -68,8 +75,20 @@ def ask(user_query: str, n_context: int = 5) -> dict:
         )
         answer = response.choices[0].message.content.strip()
     except EnvironmentError:
-        answer = "No HF_TOKEN set, so no written answer. These are the closest log entries:"
+        source = "entries"
+        answer = "The AI writer is off (no HF_TOKEN). These are the closest log entries:"
     except Exception as e:
-        answer = f"Error: {e}"
+        source = "entries"
+        code = getattr(e, "status_code", None)
+        if code == 402:
+            answer = ("The free monthly AI credits on this account are used up, so no written answer. "
+                      "These are the closest log entries:")
+        elif code == 429:
+            answer = "The AI is busy right now (rate limit). These are the closest log entries:"
+        elif code in (401, 403):
+            answer = "The HF_TOKEN was refused. These are the closest log entries:"
+        else:
+            answer = "The AI could not answer right now. These are the closest log entries:"
+        print(f"[RAG] LLM call failed: {e}")
 
-    return {"answer": answer, "retrieved_docs": retrieved}
+    return {"answer": answer, "retrieved_docs": retrieved, "source": source}

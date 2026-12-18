@@ -12,7 +12,7 @@ A parking-security dashboard that finds vehicles in photos and videos, reads the
 | --- | --- |
 | **Scan** | Drop a photo or video, take one with the **camera** (works on phones), or click a sample. Each plate appears as a plate badge with a status symbol, a 5-step confidence meter, **which state it is from** (highlighted on a map of India) and its RTO number, and **what the AI first read vs. the corrected plate**. One click logs it; **Save** downloads the result as a shareable image. |
 | **Log** | Every logged event. Filter by status, search by plate, export CSV. |
-| **Ask** | Questions such as *"Trucks in the VIP lot?"* are answered from the log: semantic search in ChromaDB, then Llama 3.1 8B writes the answer. |
+| **Ask** | Common questions (busiest zone, a plate's history, blocked/watch/unusual vehicles, a vehicle type in a zone, today's count) are **counted exactly from the whole log**, with no AI needed. Other questions use RAG: semantic search in ChromaDB, then Llama 3.1 8B writes the answer. |
 | **Stats** | Counts per status, busiest zones, most-seen plates, activity over time. |
 
 Status symbols: **✓ Clear**, **! Watch** (unreadable or on the watch list), **✕ Blocked** (heavy vehicle in a restricted zone), **~ Unusual** (same plate seen too often). Detector and reader settings sit behind the settings button at the top right of Scan.
@@ -67,7 +67,7 @@ The YOLO weights download from the Hugging Face model repo on the first run, and
 set HF_TOKEN=hf_...              # PowerShell: $env:HF_TOKEN="hf_..."
 ```
 
-Without a token, the chat still shows the matching incidents. On an empty log, the Log page offers **Add demo data**.
+Without a token (or once the free monthly Hugging Face AI credits are used up), common questions still get exact answers and other questions show the closest log entries. On an empty log, the Log page offers **Add demo data**.
 
 Run the tests with `pytest`. The camera needs HTTPS or `localhost` (Hugging Face Spaces use HTTPS).
 
