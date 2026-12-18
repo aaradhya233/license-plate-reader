@@ -2,7 +2,7 @@
 
 A parking-security dashboard that finds vehicles in photos and videos, reads their **Indian number plates**, checks them against simple security rules, and lets you search the incident history in plain English with **RAG** (retrieval-augmented generation).
 
-**Live demo:** [Hugging Face Space](https://huggingface.co/spaces/aaradhya233/lisenseplatereader) · **Model weights:** [aaradhya233/license-plate-model](https://huggingface.co/aaradhya233/license-plate-model)
+**Live demo:** [Hugging Face Space](https://huggingface.co/spaces/aaradhya233/license-plate-reader) · **Model weights:** [aaradhya233/license-plate-model](https://huggingface.co/aaradhya233/license-plate-model)
 
 ![Detected vehicles with their plates read](docs/demo.jpg)
 
