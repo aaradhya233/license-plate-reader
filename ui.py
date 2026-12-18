@@ -42,11 +42,6 @@ header[data-testid="stHeader"] {background: rgba(234,223,203,.82); backdrop-filt
 section[data-testid="stFileUploaderDropzone"], div[data-testid="stMetric"], div[data-testid="stDataFrame"],
 div[data-testid="stImage"] img {box-shadow: 0 1px 2px rgba(80,60,30,.06), 0 8px 24px rgba(80,60,30,.08);}
 div[data-testid="stImage"] img {border-radius: 10px;}
-/* mini tile map of India (one square per state, no borders drawn) */
-.tiles {display: grid; grid-template-columns: repeat(9, 25px); grid-auto-rows: 25px; gap: 3px;}
-.tiles span {border-radius: 4px; background: #EFE6D6; color: #A89B83; font: 600 9px/25px 'Public Sans', sans-serif;
-       text-align: center;}
-.tiles span.on {background: #16181D; color: #fff; box-shadow: 0 0 0 3px rgba(242,194,0,.65);}
 .where {display: flex; align-items: center; gap: .35rem; color: #4A4E55; font-size: .9rem;}
 /* what the AI saw -> what it means */
 .fix {font: 500 .95rem/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace; color: #8A8E96;}
@@ -71,7 +66,7 @@ div[class*="st-key-pcard"] {background: #FFFFFF; border-color: #E5DAC4 !importan
 /* number plate */
 .plate {display: inline-flex; align-items: stretch; border: 2.5px solid #16181D; border-radius: 7px;
         background: #fff; line-height: 1;}
-.plate .ind {border-radius: 4px 0 0 4px; background: #1F4FB8; color: #fff; font: 700 .55rem/1 'Public Sans', sans-serif;
+.plate .ind {white-space: nowrap; border-radius: 4px 0 0 4px; background: #1F4FB8; color: #fff; font: 700 .55rem/1 'Public Sans', sans-serif;
              padding: 0 .3rem .3rem; display: flex; align-items: flex-end;}
 .plate .txt {font: 600 1.9rem/1 'Barlow Condensed', 'Arial Narrow', sans-serif; color: #16181D;
              letter-spacing: .05em; padding: .38rem .7rem .32rem; white-space: nowrap;}
@@ -134,14 +129,27 @@ def plate_html(text: str, small: bool = False, logged: bool = False) -> str:
     return f'<span class="{cls}"><span class="ind">IND</span><span class="txt">{html.escape(text)}</span></span>'
 
 
-def tile_map(codes: set[str]) -> str:
-    from yolo_module.states import TILES
-    cells = []
-    for code, (c, r) in TILES.items():
-        on = " on" if code in codes else ""
-        cells.append(f'<span class="{on.strip()}" style="grid-column:{c + 1};grid-row:{r + 1}" '
-                     f'title="{code}">{code}</span>')
-    return f'<div class="tiles">{"".join(cells)}</div>'
+@st.cache_data(show_spinner=False)
+def _india():
+    import json
+    return json.loads((ROOT / "assets" / "india_states.json").read_text())
+
+
+def india_map(codes: set[str], width: int = 170) -> str:
+    """Small map of India (state shapes) with the given plate states filled in."""
+    m = _india()
+    codes = {"DD" if c == "DN" else c for c in codes}   # merged UT since 2020
+    paths, pins = [], []
+    for code, v in m["states"].items():
+        on = code in codes
+        paths.append(f'<path d="{v["d"]}" fill="{"#16181D" if on else "#FFFBF3"}" '
+                     f'stroke="{"#16181D" if on else "#CDBB98"}" stroke-width=".6"><title>{code}</title></path>')
+        if on:
+            x, y = v["c"]
+            pins.append(f'<circle cx="{x}" cy="{y}" r="5.5" fill="#C8372D" stroke="#fff" stroke-width="2"/>')
+    return (f'<svg viewBox="0 0 {m["w"]} {m["h"]}" width="{width}" role="img" aria-label="Map of India" '
+            f'style="display:block;filter:drop-shadow(0 6px 14px rgba(80,60,30,.12))">'
+            f'{"".join(paths)}{"".join(pins)}</svg>')
 
 
 def fix_html(raw: str, text: str) -> str:

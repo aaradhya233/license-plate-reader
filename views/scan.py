@@ -14,7 +14,7 @@ import streamlit as st
 from PIL import Image
 
 from ui import (thumb, SAMPLES, ZONES, VEHICLE_ICON, fix_html, get_detector, icon, legend, meter,
-                plate_html, status_tag, tile_map)
+                plate_html, status_tag, india_map)
 from utils import counter
 from utils.share_card import make_card
 from yolo_module.states import district_of, state_of
@@ -158,8 +158,8 @@ if src["kind"] == "image":
             codes = {x[0] for x in states.values() if x}
             if codes:
                 names = sorted({x[1] for x in states.values() if x})
-                m1, m2 = st.columns([1.75, 1], vertical_alignment="center")
-                m1.markdown(tile_map(codes), unsafe_allow_html=True)
+                m1, m2 = st.columns([1, 1.3], vertical_alignment="center")
+                m1.markdown(india_map(codes), unsafe_allow_html=True)
                 m2.markdown("".join(f'<div class="where">{icon("location_on", "#C8372D", True)} {n}</div>'
                                     for n in names), unsafe_allow_html=True)
 

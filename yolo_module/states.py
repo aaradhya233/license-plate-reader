@@ -1,9 +1,8 @@
 """
 Indian state / union territory codes on number plates.
 
-TILES places each one on a small square-tile map (column, row). It is a
-cartogram: one equal square per region, in roughly the right place, so it
-shows *where* a car is from without drawing any borders.
+The map shapes are in assets/india_states.json (simplified from DataMeet's
+state boundaries, CC BY 4.0; see tools/make_india_map.py).
 """
 
 NAMES = {
@@ -17,17 +16,6 @@ NAMES = {
     "TS": "Telangana", "UK": "Uttarakhand", "UP": "Uttar Pradesh", "WB": "West Bengal",
 }
 ALIASES = {"OR": "OD", "UA": "UK", "CT": "CG"}   # older codes still seen on plates
-
-TILES = {
-    "JK": (2, 0), "LA": (3, 0),
-    "CH": (1, 1), "PB": (2, 1), "HP": (3, 1), "UK": (4, 1),
-    "RJ": (1, 2), "HR": (2, 2), "DL": (3, 2), "UP": (4, 2), "BR": (5, 2), "SK": (6, 2), "AR": (8, 2),
-    "GJ": (0, 3), "MP": (2, 3), "CG": (4, 3), "JH": (5, 3), "WB": (6, 3), "AS": (7, 3), "NL": (8, 3),
-    "DD": (0, 4), "DN": (1, 4), "MH": (2, 4), "TS": (3, 4), "OD": (5, 4), "ML": (6, 4), "TR": (7, 4), "MN": (8, 4),
-    "GA": (1, 5), "KA": (2, 5), "AP": (3, 5), "MZ": (7, 5),
-    "LD": (0, 6), "KL": (2, 6), "TN": (3, 6), "PY": (4, 6), "AN": (7, 6),
-}
-
 
 def state_of(plate: str) -> tuple[str, str] | None:
     """(code, name) for a corrected plate such as 'KA05MN1234'; BH plates are national."""
