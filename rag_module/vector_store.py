@@ -1,85 +1,88 @@
 """
-Manages the ChromaDB vector store for incident logs.
-Converts CSV rows into embedded documents for semantic search.
+ChromaDB vector store for the incident log.
+Each CSV row becomes one sentence, embedded for semantic search.
 """
 
-import chromadb
-from chromadb.utils import embedding_functions
-from pathlib import Path
-import pandas as pd
+from __future__ import annotations
+
 import os
+import tempfile
+from pathlib import Path
 
-CHROMA_PATH = "/tmp/chroma_db"  # Use /tmp for writable storage on HF Spaces
+import chromadb
+import pandas as pd
+from chromadb.utils import embedding_functions
+
+# A writable folder: /tmp on Hugging Face Spaces, the system temp folder elsewhere.
+CHROMA_PATH = os.getenv("CHROMA_PATH", os.path.join(tempfile.gettempdir(), "chroma_db"))
 COLLECTION_NAME = "parking_incidents"
+EMBED_MODEL = "all-MiniLM-L6-v2"  # small local embedding model
+CSV_PATH = "data/incidents.csv"
 
-# Use a lightweight local embedding model
-EMBED_MODEL = "all-MiniLM-L6-v2"
+_collection = None
 
 
 def _get_collection():
-    os.makedirs(CHROMA_PATH, exist_ok=True)
-    client = chromadb.PersistentClient(path=CHROMA_PATH)
-    ef = embedding_functions.SentenceTransformerEmbeddingFunction(model_name=EMBED_MODEL)
-    return client.get_or_create_collection(name=COLLECTION_NAME, embedding_function=ef)
+    global _collection
+    if _collection is None:
+        os.makedirs(CHROMA_PATH, exist_ok=True)
+        client = chromadb.PersistentClient(path=CHROMA_PATH)
+        ef = embedding_functions.SentenceTransformerEmbeddingFunction(model_name=EMBED_MODEL)
+        _collection = client.get_or_create_collection(name=COLLECTION_NAME, embedding_function=ef)
+    return _collection
 
 
 def row_to_text(row: dict | pd.Series) -> str:
-    """Convert one incident row into a human-readable sentence for embedding."""
-    return (
-        f"At {row['timestamp']}, a {row['vehicle_class']} with plate {row['plate']} "
-        f"was detected at zone {row['zone']}. Status: {row['status']}. Notes: {row['notes']}."
-    )
+    """One incident as a plain sentence for embedding."""
+    notes = row.get("notes", "")
+    notes = "" if pd.isna(notes) else notes
+    return (f"At {row['timestamp']}, a {row['vehicle_class']} with plate {row['plate']} "
+            f"was detected at zone {row['zone']}. Status: {row['status']}. Notes: {notes or 'none'}.")
+
+
+def _meta(row) -> dict:
+    return {k: ("" if pd.isna(v) else str(v)) for k, v in dict(row).items()}
 
 
 def ingest_incident(row: dict):
-    """Add a single new incident row to the vector store."""
-    col = _get_collection()
-    doc_id = str(row["id"])
-    text = row_to_text(row)
-    col.add(
-        documents=[text],
-        ids=[doc_id],
-        metadatas=[{k: str(v) for k, v in row.items()}],
-    )
+    """Add (or update) one incident."""
+    _get_collection().upsert(documents=[row_to_text(row)], ids=[str(row["id"])], metadatas=[_meta(row)])
 
 
-def rebuild_from_csv(csv_path: str = "data/incidents.csv"):
-    """
-    Re-embed the entire CSV into ChromaDB.
-    Call this once on startup or after bulk imports.
-    """
+def rebuild_from_csv(csv_path: str = CSV_PATH) -> int:
+    """Re-embed the whole CSV. Returns the number of incidents indexed."""
     if not Path(csv_path).exists():
-        print("[VectorStore] No CSV found, skipping rebuild.")
-        return
-
+        return 0
     df = pd.read_csv(csv_path)
     if df.empty:
-        return
-
+        return 0
     col = _get_collection()
-    # Clear old data
     existing = col.get()
     if existing["ids"]:
         col.delete(ids=existing["ids"])
+    col.add(documents=[row_to_text(r) for _, r in df.iterrows()],
+            ids=[str(i) for i in df["id"]],
+            metadatas=[_meta(r) for _, r in df.iterrows()])
+    return len(df)
 
-    docs, ids, metas = [], [], []
-    for _, row in df.iterrows():
-        docs.append(row_to_text(row))
-        ids.append(str(row["id"]))
-        metas.append({k: str(v) for k, v in row.items()})
 
-    col.add(documents=docs, ids=ids, metadatas=metas)
-    print(f"[VectorStore] Ingested {len(docs)} incidents into ChromaDB.")
+def ensure_index(csv_path: str = CSV_PATH) -> int:
+    """Build the index on first start (the store lives in a temp folder)."""
+    n_csv = len(pd.read_csv(csv_path)) if Path(csv_path).exists() else 0
+    if _get_collection().count() != n_csv:
+        return rebuild_from_csv(csv_path)
+    return n_csv
+
+
+def count() -> int:
+    return _get_collection().count()
 
 
 def query_store(query: str, n_results: int = 5) -> list[dict]:
-    """
-    Semantic search over incident logs.
-
-    Returns list of metadata dicts for top-n matching incidents.
-    """
+    """Semantic search: metadata of the top-n matching incidents."""
     col = _get_collection()
-    results = col.query(query_texts=[query], n_results=n_results)
-    if not results["metadatas"] or not results["metadatas"][0]:
+    count = col.count()
+    if count == 0:
         return []
-    return results["metadatas"][0]
+    results = col.query(query_texts=[query], n_results=min(n_results, count))
+    return results["metadatas"][0] if results["metadatas"] else []

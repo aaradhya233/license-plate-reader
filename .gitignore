@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.streamlit/secrets.toml
+
+# model weights are downloaded from the Hugging Face model repo at run time
+*.pt
+*.onnx
+
+# local vector store and test output
+chroma_db/
+data/chroma_db/
+*.log
+.pytest_cache/
