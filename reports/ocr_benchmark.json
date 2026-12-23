@@ -1,0 +1,10 @@
+{
+  "plates": 300,
+  "dataset": "zenitsu09/indian-number-plate",
+  "readers": [
+    {"name": "EasyOCR alone", "exact": 0.107, "characters": 0.601, "ms_per_plate": 181},
+    {"name": "EasyOCR + plate rules", "exact": 0.257, "characters": 0.739, "ms_per_plate": 331},
+    {"name": "Plate model + plate rules", "exact": 0.623, "characters": 0.896, "ms_per_plate": 14},
+    {"name": "Both engines (used here)", "exact": 0.633, "characters": 0.896, "ms_per_plate": 102}
+  ]
+}

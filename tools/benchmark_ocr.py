@@ -4,8 +4,10 @@ Data: https://huggingface.co/datasets/zenitsu09/indian-number-plate (plate crops
 Download its parquet file, then from the project folder:
     python tools/benchmark_ocr.py . path/to/0000.parquet 300
 The images are already plate crops, so only the OCR step is measured.
+A full run (all four readers) also writes reports/ocr_benchmark.json, which make_figures.py plots.
 """
-import io, re, sys, time, random
+import io, json, re, sys, time
+from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import numpy as np, pandas as pd, cv2
 from PIL import Image
@@ -60,3 +62,12 @@ for m, (ex, ca, sec) in res.items():
     print(f"{m:32} exact {ex/n:6.1%}   chars {ca/n:6.1%}   {1000*sec/n:5.0f} ms/plate")
 for m, f in fails.items():
     print(f"\n{m} misses (truth -> read):", "; ".join(f"{a}->{b or '∅'}" for a, b in f))
+
+if len(methods) == 4:
+    names = ["EasyOCR alone", "EasyOCR + plate rules", "Plate model + plate rules", "Both engines (used here)"]
+    out = Path(sys.argv[1]) / "reports" / "ocr_benchmark.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps({"plates": n, "dataset": "zenitsu09/indian-number-plate", "readers": [
+        {"name": k, "exact": round(ex / n, 3), "characters": round(ca / n, 3), "ms_per_plate": round(1000 * sec / n)}
+        for k, (ex, ca, sec) in zip(names, res.values())]}, indent=2) + "\n", encoding="utf-8")
+    print("written ->", out)
